@@ -80,7 +80,15 @@
       signal: signal
     }).then(function (r) {
       if (!r.ok) {
-        throw new Error(r.status === 401 ? 'Invalid API key' : r.status === 402 || r.status === 429 ? 'Out of free credits' : 'Error ' + r.status);
+        return r.text().then(function (t) {
+          var d = {};
+          try { d = JSON.parse(t).detail || {}; } catch (e) {}
+          var msg = d.status === 'quota_exceeded' ? 'Out of free credits this month'
+            : r.status === 401 ? 'Invalid API key'
+            : r.status === 402 || r.status === 429 ? 'Out of free credits'
+            : (d.message || 'Error ' + r.status);
+          throw new Error(msg);
+        });
       }
       return r.blob();
     });
