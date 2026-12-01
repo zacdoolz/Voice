@@ -52,7 +52,7 @@
   var audio = new Audio();
   var token = 0, playing = false;
 
-  function getKey() { try { return localStorage.getItem('tts_key') || ''; } catch (e) { return ''; } }
+  function getKey() { try { return (localStorage.getItem('tts_key') || '').replace(/\s+/g, ''); } catch (e) { return ''; } }
   function setKey(v) { try { localStorage.setItem('tts_key', v); } catch (e) {} }
 
   document.getElementById('keyToggle').onclick = function () { keyBox.classList.toggle('open'); keyInput.focus(); };
@@ -84,7 +84,7 @@
           var d = {};
           try { d = JSON.parse(t).detail || {}; } catch (e) {}
           var msg = d.status === 'quota_exceeded' ? 'Out of free credits this month'
-            : r.status === 401 ? 'Invalid API key'
+            : r.status === 401 ? 'Rejected (401: ' + (d.status || 'no reason') + ')' + (d.message ? ' ' + d.message : '')
             : r.status === 402 || r.status === 429 ? 'Out of free credits'
             : (d.message || 'Error ' + r.status);
           throw new Error(msg);
