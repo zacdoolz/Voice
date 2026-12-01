@@ -19,6 +19,8 @@
   button.playing { background: #fff; color: #1a1a1a; }
   button.link { border: 0; background: none; color: #777; padding: 8px 0; font-weight: 400; font-size: 14px; }
   #status { color: #777; font: 14px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  #meter { color: #999; font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin-top: -8px; }
+  #meter.over { color: #b3261e; }
   #keybox { display: none; gap: 8px; }
   #keybox.open { display: flex; }
   input { flex: 1; font: 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; padding: 12px 14px; border: 1px solid #ddd; border-radius: 10px; outline: none; }
@@ -27,6 +29,7 @@
 <body>
 <main>
   <textarea id="text" placeholder="Paste text" aria-label="Text to read aloud" autofocus></textarea>
+  <div id="meter" aria-live="polite"></div>
   <div class="row">
     <button id="go" type="button">Speak</button>
     <span id="status" role="status"></span>
@@ -58,9 +61,37 @@
   document.getElementById('keyToggle').onclick = function () { keyBox.classList.toggle('open'); keyInput.focus(); };
   document.getElementById('saveKey').onclick = function () {
     var v = keyInput.value.trim();
-    if (v) { setKey(v); keyInput.value = ''; keyBox.classList.remove('open'); status.textContent = 'Key saved'; }
+    if (v) { setKey(v); keyInput.value = ''; keyBox.classList.remove('open'); status.textContent = 'Key saved'; loadUsage(); }
   };
   if (!getKey()) keyBox.classList.add('open');
+
+  // Credit meter: 1 character = 1 credit on this model
+  var meter = document.getElementById('meter');
+  var left = null;
+  function fmt(n) { return n.toLocaleString(); }
+  function renderMeter() {
+    var n = box.value.trim().length;
+    var s = fmt(n) + ' credits';
+    if (left !== null) s += ' · ' + fmt(left) + ' left';
+    meter.className = (left !== null && n > left) ? 'over' : '';
+    meter.textContent = s;
+  }
+  function loadUsage() {
+    var k = getKey();
+    if (!k) return;
+    fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': k } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && typeof j.character_limit === 'number') {
+          left = Math.max(0, j.character_limit - j.character_count);
+          renderMeter();
+        }
+      })
+      .catch(function () {});
+  }
+  box.addEventListener('input', renderMeter);
+  renderMeter();
+  loadUsage();
 
   function chunk(text) {
     var parts = text.replace(/[ \t]+/g, ' ').match(/[^.!?\n]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
@@ -130,6 +161,7 @@
       queue[i].then(function (blob) {
         if (mine !== token) return;
         prefetch(i + 1);
+        if (i === 0) setTimeout(loadUsage, 1500);
         audio.src = URL.createObjectURL(blob);
         audio.onended = function () { URL.revokeObjectURL(audio.src); play(i + 1); };
         status.textContent = '';
